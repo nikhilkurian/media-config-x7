@@ -1,0 +1,47 @@
+
+name: Automatic IPTV Playlist Update
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: playlist-update
+  cancel-in-progress: false
+
+jobs:
+  update-playlist:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Download and convert playlist
+        env:
+          SOURCE_URL: ${{ vars.SOURCE_URL }}
+        run: python convert_playlist.py
+
+      - name: Commit updated playlist
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add ssiptv_movies_vod_all.m3u
+
+          if git diff --cached --quiet; then
+            echo "No playlist changes detected."
+          else
+            git commit -m "Automatically update VOD playlist"
+            git push origin main
+          fi
